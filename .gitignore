@@ -1,3 +1,16 @@
+# Python Caches
+__pycache__/
+*.pyc
+
+# Environment & IDE
+.venv/
+.vscode/
+.idea/
+
+# PyInstaller Build Artifacts
 build/
 dist/
-Time_Tracker.spec
+*.spec
+
+# User Data Logs
+*.csv
