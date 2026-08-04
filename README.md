@@ -1,4 +1,4 @@
-⏱️ Windows Time Tracker CLI
+# ⏱️ Windows Time Tracker CLI
 
 A lightweight, background time management application for Windows built in Python. It automatically logs tasks, tracks cumulative breaks, and manages console focus using customizable global hotkeys.
 
@@ -14,22 +14,6 @@ A lightweight, background time management application for Windows built in Pytho
 * **Break Management:** Tracks cumulative break duration separately from active task work time.
 * **Interactive Configuration:** Customize keybindings and popup display delays directly on startup.
 * **CSV Logging:** Automatically logs task names, timestamps, net duration, break duration, and dates to a clean `task.csv` spreadsheet.
-
----
-
-## 📁 Project Structure
-
-Python_Time_Manager/
-├── assets/                  # App icons and window resources
-│   ├── task_icon.ico
-│   └── task_iocn.png
-├── src/                     # Main source code
-│   └── time_tracker.py      # Core application logic
-├── task.csv                 # Generated task log
-├── run.py                   # One-click launcher with auto-dependency installer
-├── LICENSE                  # PolyForm Noncommercial 1.0.0
-├── .gitignore               # Cache and log exclusion settings
-└── README.md                # Documentation
 
 ---
 
