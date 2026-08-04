@@ -46,4 +46,4 @@ When launched, choose whether to customize your keybindings and terminal delay, 
 
 ## Author
 
-**Mateo Lopez Moncaleano**'
+**Mateo Lopez Moncaleano**
