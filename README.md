@@ -36,6 +36,7 @@ python run.py
 ```
 
 When launched, choose whether to customize your keybindings and terminal delay, or press **Enter** to continue with default settings.
+
 ---
 
 ## ⌨️ Default Controls
