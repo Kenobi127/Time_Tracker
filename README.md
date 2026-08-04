@@ -31,7 +31,9 @@ No manual installation required! `run.py` automatically checks and installs any 
 * **Option 1 (Quick Launch):** Double-click `run.py` from File Explorer.
 * **Option 2 (Terminal):** From the root directory, run:
 
+```bash
 python run.py
+```
 
 When launched, choose whether to customize your keybindings and terminal delay, or press **Enter** to continue with default settings.
 ---
