@@ -45,7 +45,8 @@ def main():
     try:
         subprocess.run([str(VENV_PYTHON), str(APP_PATH)])
     except KeyboardInterrupt:
-        print("\nProgram closed.")
+        # time_tracker.py prints the closing message
+        pass
 
 
 if __name__ == "__main__":

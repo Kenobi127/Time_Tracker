@@ -4,13 +4,20 @@ import msvcrt
 import os
 from pathlib import Path
 import queue
+import sys
 import time
 
 from pynput import keyboard
 import pygetwindow as gw
 
 # Paths
-BASE_DIR = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    # Use the folder of the .exe
+    BASE_DIR = Path(sys.executable).parent
+else:
+    # Use the project folder
+    BASE_DIR = Path(__file__).resolve().parent.parent
+
 CSV_FILE = BASE_DIR / "task.csv"
 
 TIME_FORMAT = "%H:%M:%S"
@@ -49,10 +56,13 @@ class TimeTracker:
                     "Date",
                 ])
 
-    def get_valid_hotkey(self, prompt):
-        """Ensures the user inputs a single character or an F-key (f1-f12)."""
+    def get_valid_hotkey(self, prompt, used_keys=()):
+        """Ensures the user inputs a single character or an F-key (f1-f12) that is not used yet."""
         while True:
             key = input(prompt).strip().lower()
+            if key in used_keys:
+                print(f"'{key}' is already used for another action.")
+                continue
             if len(key) == 1 or (key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 12):
                 return key
             print(f"'{key}' is invalid for single-key listening. Use a single character or F-key (e.g., f8, a).")
@@ -67,14 +77,14 @@ class TimeTracker:
                 break
 
         while True:
-            key = self.get_valid_hotkey("Enter STOP hotkey (e.g., f9, b, k): ")
+            key = self.get_valid_hotkey("Enter STOP hotkey (e.g., f9, b, k): ", [self.start_hotkey])
             print(f"END hotkey set to: {key}")
             if input("Enter Y to save: ").upper() == "Y":
                 self.end_hotkey = key
                 break
 
         while True:
-            key = self.get_valid_hotkey("Enter BREAK hotkey (e.g., f10, c, l): ")
+            key = self.get_valid_hotkey("Enter BREAK hotkey (e.g., f10, c, l): ", [self.start_hotkey, self.end_hotkey])
             print(f"BREAK hotkey set to: {key}")
             if input("Enter Y to save: ").upper() == "Y":
                 self.break_hotkey = key
@@ -83,6 +93,9 @@ class TimeTracker:
         while True:
             try:
                 val = float(input("Enter how many seconds you want the terminal to pop up: "))
+                if not 0 <= val <= 60:
+                    print("Please enter a number from 0 to 60.")
+                    continue
                 self.delay_time = val
                 print(f"Delay time set to: {self.delay_time} seconds")
                 if input("Enter Y to save: ").upper() == "Y":
@@ -112,21 +125,34 @@ class TimeTracker:
         while msvcrt.kbhit():
             msvcrt.getch()
 
+    def clear_events(self):
+        """Ignores hotkeys pressed while typing, so a task name can't trigger them."""
+        while not self.events.empty():
+            self.events.get()
+
     def save_task(self):
         """Calculates total durations and writes to CSV."""
-        total_task_time = timedelta(seconds=int((self.task_end_time - self.task_start_time).total_seconds()))
+        # Total time without the breaks
+        net_time = self.task_end_time - self.task_start_time - self.total_break_time
+        total_task_time = timedelta(seconds=int(net_time.total_seconds()))
         formatted_break_time = timedelta(seconds=int(self.total_break_time.total_seconds()))
         date_str = self.task_start_time.strftime("%Y-%m-%d")
 
-        with open(CSV_FILE, "a", newline="", encoding="utf-8") as file:
-            csv.writer(file).writerow([
-                self.task_name,
-                self.task_start_time.strftime(TIME_FORMAT),
-                self.task_end_time.strftime(TIME_FORMAT),
-                str(total_task_time),
-                str(formatted_break_time),
-                date_str,
-            ])
+        while True:
+            try:
+                with open(CSV_FILE, "a", newline="", encoding="utf-8") as file:
+                    csv.writer(file).writerow([
+                        self.task_name,
+                        self.task_start_time.strftime(TIME_FORMAT),
+                        self.task_end_time.strftime(TIME_FORMAT),
+                        str(total_task_time),
+                        str(formatted_break_time),
+                        date_str,
+                    ])
+                break
+            except PermissionError:
+                # Excel locks the file while it is open
+                input(f"Can't save because {CSV_FILE.name} is open. Close it and press Enter: ")
 
         now_str = datetime.now().strftime(TIME_FORMAT)
         print(f"{now_str}: Task '{self.task_name}' saved! Total: {total_task_time}, Break: {formatted_break_time}")
@@ -144,10 +170,21 @@ class TimeTracker:
 
         self.flush_input_buffer()
         self.task_name = input(f"{now_str}: Enter new task name: ").strip()
+        self.clear_events()
         self.task_start_time = datetime.now()
         self.running_task = True
         print(f"{self.task_start_time.strftime(TIME_FORMAT)}: New task '{self.task_name}' started.")
         self.minimize()
+
+    def finish_task(self):
+        """Ends the running task (and its break) and saves it."""
+        self.task_end_time = datetime.now()
+        # End the break if there is one running
+        if self.running_break:
+            self.total_break_time += self.task_end_time - self.break_start_time
+            self.running_break = False
+        self.save_task()
+        self.running_task = False
 
     def end_task(self):
         self.restore()
@@ -156,11 +193,7 @@ class TimeTracker:
         if not self.running_task:
             print(f"{now_str}: No task is currently running. Press {self.start_hotkey} to start a task.")
         else:
-            if self.running_break:
-                self.stop_break()
-            self.task_end_time = datetime.now()
-            self.save_task()
-            self.running_task = False
+            self.finish_task()
 
         time.sleep(self.delay_time)
         self.minimize()
@@ -239,4 +272,10 @@ class TimeTracker:
 
 if __name__ == "__main__":
     app = TimeTracker()
-    app.run()
+    try:
+        app.run()
+    except KeyboardInterrupt:
+        # Save the running task before closing
+        if app.running_task:
+            app.finish_task()
+        print("\nProgram closed.")
